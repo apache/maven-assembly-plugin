@@ -28,17 +28,8 @@ under the License.
       </activation>
       <repositories>
         <repository>
-          <id>local.central</id>
-          <url>@localRepositoryUrl@</url>
-          <releases>
-            <enabled>true</enabled>
-          </releases>
-          <snapshots>
-            <enabled>true</enabled>
-          </snapshots>
-        </repository>
-        <repository>
-          <!-- stand-ins for the real artifacts that the fixtures only read (file names, dependency paths) -->
+          <!-- stand-ins for the real artifacts that the fixtures only read (file names, dependency paths);
+               first, so a real copy in the cached repository cannot shadow them -->
           <id>it-mock</id>
           <url>file:@project.basedir@/src/it/mock-repo</url>
           <releases>
@@ -47,6 +38,16 @@ under the License.
           </releases>
           <snapshots>
             <enabled>false</enabled>
+          </snapshots>
+        </repository>
+        <repository>
+          <id>local.central</id>
+          <url>@localRepositoryUrl@</url>
+          <releases>
+            <enabled>true</enabled>
+          </releases>
+          <snapshots>
+            <enabled>true</enabled>
           </snapshots>
         </repository>
         <repository>
