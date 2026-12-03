@@ -408,6 +408,7 @@ under the License.
               <showVersion>true</showVersion>
               <scriptVariables>
                 <scriptVarVersionJunit>${versions.junit}</scriptVarVersionJunit>
+                <scriptVarVersionCommonsIo>${commonsIoVersion}</scriptVarVersionCommonsIo>
               </scriptVariables>
             </configuration>
             <dependencies>

@@ -31,14 +31,14 @@ under the License.
     <dependencySet>
       <outputDirectory>dir1</outputDirectory>
       <includes>
-        <include>commons-configuration:commons-configuration</include>
+        <include>localhost:mock-config</include>
       </includes>
     </dependencySet>
     <dependencySet>
       <outputDirectory>dir2</outputDirectory>
       <useTransitiveDependencies>false</useTransitiveDependencies>
       <excludes>
-        <exclude>commons-configuration:commons-configuration</exclude>
+        <exclude>localhost:mock-config</exclude>
       </excludes>
     </dependencySet>
   </dependencySets>
