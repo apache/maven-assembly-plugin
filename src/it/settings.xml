@@ -38,6 +38,18 @@ under the License.
           </snapshots>
         </repository>
         <repository>
+          <!-- stand-ins for the real artifacts that the fixtures only read (file names, dependency paths) -->
+          <id>it-mock</id>
+          <url>file:@project.basedir@/src/it/mock-repo</url>
+          <releases>
+            <enabled>true</enabled>
+            <checksumPolicy>ignore</checksumPolicy>
+          </releases>
+          <snapshots>
+            <enabled>false</enabled>
+          </snapshots>
+        </repository>
+        <repository>
           <id>apache.snapshot</id>
           <url>https://repository.apache.org/content/groups/snapshots-group/</url>
           <releases>
