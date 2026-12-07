@@ -318,7 +318,12 @@ under the License.
           <configuration>
             <requirementsHistories>
               <requirementsHistory>
-                <version>from 3.7.0</version>
+                <version>from 3.9.0</version>
+                <maven>3.9.0</maven>
+                <jdk>8</jdk>
+              </requirementsHistory>
+              <requirementsHistory>
+                <version>from 3.7.0 to 3.8.0</version>
                 <maven>3.6.3</maven>
                 <jdk>8</jdk>
               </requirementsHistory>
