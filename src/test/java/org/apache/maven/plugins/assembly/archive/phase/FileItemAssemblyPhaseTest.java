@@ -20,28 +20,37 @@ package org.apache.maven.plugins.assembly.archive.phase;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.Collections;
 
 import org.apache.maven.model.Model;
 import org.apache.maven.plugins.assembly.AssemblerConfigurationSource;
+import org.apache.maven.plugins.assembly.archive.ArchiveCreationException;
+import org.apache.maven.plugins.assembly.archive.archiver.AssemblyProxyArchiver;
 import org.apache.maven.plugins.assembly.model.Assembly;
 import org.apache.maven.plugins.assembly.model.FileItem;
 import org.apache.maven.plugins.assembly.utils.TypeConversionUtils;
 import org.apache.maven.project.MavenProject;
 import org.codehaus.plexus.archiver.Archiver;
+import org.codehaus.plexus.components.io.fileselectors.FileSelector;
 import org.codehaus.plexus.components.io.resources.PlexusIoResource;
 import org.codehaus.plexus.interpolation.fixed.FixedStringSearchInterpolator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -55,6 +64,74 @@ class FileItemAssemblyPhaseTest {
 
     @TempDir
     private File temporaryFolder;
+
+    @Test
+    void selectorsAndArchiveCanEachReadALargeTransformedFile() throws Exception {
+        byte[] content = new byte[5_000_001];
+        Arrays.fill(content, (byte) 'x');
+        content[0] = 'a';
+        content[1] = '\n';
+        File file = new File(temporaryFolder, "large.txt");
+        Files.write(file.toPath(), content);
+
+        AssemblerConfigurationSource config = mock(AssemblerConfigurationSource.class);
+        when(config.getBasedir()).thenReturn(temporaryFolder);
+        when(config.getProject()).thenReturn(new MavenProject(new Model()));
+        when(config.getFinalName()).thenReturn("final-name");
+        prepareInterpolators(config);
+
+        FileItem item = new FileItem();
+        item.setSource(file.getName());
+        item.setLineEnding("crlf");
+        item.setFileMode("644");
+        Assembly assembly = new Assembly();
+        assembly.addFile(item);
+
+        FileSelector readAndKeep = info -> {
+            assertCrlfPrefix(info.getContents());
+            return true;
+        };
+        Archiver delegate = mock(Archiver.class);
+        AssemblyProxyArchiver archiver = new AssemblyProxyArchiver(
+                "", delegate, null, Arrays.asList(readAndKeep, readAndKeep), null, temporaryFolder);
+        new FileItemAssemblyPhase().execute(assembly, archiver, config);
+
+        ArgumentCaptor<PlexusIoResource> resource = ArgumentCaptor.forClass(PlexusIoResource.class);
+        verify(delegate)
+                .addResource(resource.capture(), eq("large.txt"), eq(TypeConversionUtils.modeToInt("644", logger)));
+        assertCrlfPrefix(resource.getValue().getContents());
+    }
+
+    private static void assertCrlfPrefix(InputStream stream) throws IOException {
+        try (InputStream input = stream) {
+            assertEquals('a', input.read());
+            assertEquals('\r', input.read());
+            assertEquals('\n', input.read());
+        }
+    }
+
+    @Test
+    void unfilteredMissingSecondarySourceFailsBeforeSelectorCanDropEntry() throws Exception {
+        AssemblerConfigurationSource config = mock(AssemblerConfigurationSource.class);
+        when(config.getBasedir()).thenReturn(temporaryFolder);
+        when(config.getProject()).thenReturn(new MavenProject(new Model()));
+        when(config.getFinalName()).thenReturn("final-name");
+        prepareInterpolators(config);
+        Files.write(temporaryFolder.toPath().resolve("first.txt"), Collections.singletonList("present"));
+
+        FileItem item = new FileItem();
+        item.addSource("first.txt");
+        item.addSource("missing.txt");
+        item.setDestName("joined.txt");
+        Assembly assembly = new Assembly();
+        assembly.addFile(item);
+
+        Archiver archiver = new AssemblyProxyArchiver(
+                "", mock(Archiver.class), null, Collections.singletonList(info -> false), null, temporaryFolder);
+        ArchiveCreationException failure = assertThrows(
+                ArchiveCreationException.class, () -> new FileItemAssemblyPhase().execute(assembly, archiver, config));
+        assertTrue(failure.getMessage().contains("missing.txt"), failure.getMessage());
+    }
 
     @Test
     void executeShouldAddNothingWhenNoFileItemsArePresent() throws Exception {

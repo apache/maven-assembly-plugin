@@ -34,6 +34,7 @@ import java.util.List;
 import org.apache.maven.plugins.assembly.AssemblerConfigurationSource;
 import org.apache.maven.plugins.assembly.InvalidAssemblerConfigurationException;
 import org.apache.maven.plugins.assembly.archive.ArchiveCreationException;
+import org.apache.maven.plugins.assembly.archive.archiver.AssemblyProxyArchiver;
 import org.apache.maven.plugins.assembly.format.AssemblyFormattingException;
 import org.apache.maven.plugins.assembly.format.ReaderFormatter;
 import org.apache.maven.plugins.assembly.model.Assembly;
@@ -129,26 +130,38 @@ public class FileItemAssemblyPhase implements AssemblyArchiverPhase, PhaseOrder 
                 final InputStreamTransformer fileSetTransformers = ReaderFormatter.getFileSetTransformers(
                         configSource, fileItem.isFiltered(), Collections.emptySet(), fileItem.getLineEnding());
 
-                final PlexusIoResource restoUse;
+                final PlexusIoResource resource;
+                final ContentSupplier contents;
                 if (!fileItem.getSources().isEmpty()) {
-                    List<InputStream> content =
+                    List<File> contentSources =
                             new ArrayList<>(fileItem.getSources().size());
                     for (String contentSourcePath : fileItem.getSources()) {
                         File contentSource = new File(contentSourcePath);
                         if (!AssemblyFileUtils.isAbsolutePath(contentSource)) {
                             contentSource = new File(basedir, contentSourcePath);
                         }
-                        content.add(Files.newInputStream(contentSource.toPath()));
+                        contentSources.add(contentSource);
                     }
 
                     String name = PlexusIoFileResource.getName(source);
-                    restoUse = createResource(source, name, getContentSupplier(content), fileSetTransformers);
+                    InputStream archiveContents = openSources(contentSources);
+                    contents = () -> openSources(contentSources);
+                    resource = createResource(source, name, () -> archiveContents, fileSetTransformers);
                 } else {
-                    restoUse = createResource(source, fileSetTransformers);
+                    File input = source;
+                    contents = () -> Files.newInputStream(input.toPath());
+                    resource = createResource(source, fileSetTransformers);
                 }
 
                 int mode = TypeConversionUtils.modeToInt(fileItem.getFileMode(), LOGGER);
-                archiver.addResource(restoUse, target, mode);
+                if (fileSetTransformers != null && archiver instanceof AssemblyProxyArchiver) {
+                    // The archive resource can remove its filtered temporary file when a stream is closed.
+                    ((AssemblyProxyArchiver) archiver)
+                            .addResource(
+                                    resource, target, mode, () -> transform(resource, contents, fileSetTransformers));
+                } else {
+                    archiver.addResource(resource, target, mode);
+                }
             } catch (final ArchiverException | IOException e) {
                 throw new ArchiveCreationException("Error adding file to archive: " + e.getMessage(), e);
             }
@@ -160,12 +173,38 @@ public class FileItemAssemblyPhase implements AssemblyArchiverPhase, PhaseOrder 
         return 10;
     }
 
-    private ContentSupplier getContentSupplier(final Collection<InputStream> contentStreams) {
-        return new ContentSupplier() {
-            @Override
-            public InputStream getContents() throws IOException {
-                return new SequenceInputStream(Collections.enumeration(contentStreams));
+    private static InputStream openSources(final Collection<File> sources) throws IOException {
+        final List<InputStream> streams = new ArrayList<>(sources.size());
+        try {
+            for (File source : sources) {
+                streams.add(Files.newInputStream(source.toPath()));
             }
-        };
+            return new SequenceInputStream(Collections.enumeration(streams));
+        } catch (IOException e) {
+            for (InputStream stream : streams) {
+                closeAfterFailure(stream, e);
+            }
+            throw e;
+        }
+    }
+
+    private static InputStream transform(
+            PlexusIoResource resource, ContentSupplier contents, InputStreamTransformer transformer)
+            throws IOException {
+        InputStream input = contents.getContents();
+        try {
+            return transformer.transform(resource, input);
+        } catch (IOException | RuntimeException e) {
+            closeAfterFailure(input, e);
+            throw e;
+        }
+    }
+
+    private static void closeAfterFailure(InputStream input, Exception failure) {
+        try {
+            input.close();
+        } catch (IOException e) {
+            failure.addSuppressed(e);
+        }
     }
 }

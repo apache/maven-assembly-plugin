@@ -44,6 +44,7 @@ import org.codehaus.plexus.archiver.util.DefaultArchivedFileSet;
 import org.codehaus.plexus.archiver.util.DefaultFileSet;
 import org.codehaus.plexus.components.io.fileselectors.FileInfo;
 import org.codehaus.plexus.components.io.fileselectors.FileSelector;
+import org.codehaus.plexus.components.io.functions.ContentSupplier;
 import org.codehaus.plexus.components.io.resources.PlexusIoResource;
 import org.codehaus.plexus.components.io.resources.PlexusIoResourceCollection;
 import org.slf4j.Logger;
@@ -644,9 +645,13 @@ public class AssemblyProxyArchiver implements Archiver {
     }
 
     private boolean acceptFile(final File inputFile) {
+        return acceptFile(inputFile, () -> Files.newInputStream(inputFile.toPath()));
+    }
+
+    private boolean acceptFile(final File inputFile, final ContentSupplier contents) {
         if (!Boolean.TRUE.equals(inPublicApi.get())) {
             if (selectors != null) {
-                final FileInfo fileInfo = new DefaultFileInfo(inputFile);
+                final FileInfo fileInfo = new DefaultFileInfo(inputFile, contents);
 
                 for (final FileSelector selector : selectors) {
                     try {
@@ -669,9 +674,16 @@ public class AssemblyProxyArchiver implements Archiver {
      */
     @Override
     public void addResource(final PlexusIoResource resource, final String destFileName, final int permissions) {
-        File file = new File(resource.getName()); // zOMG.
-        if (acceptFile(file)) {
+        final File file = new File(resource.getName());
+        addResource(resource, destFileName, permissions, () -> Files.newInputStream(file.toPath()));
+    }
 
+    public void addResource(
+            final PlexusIoResource resource,
+            final String destFileName,
+            final int permissions,
+            final ContentSupplier selectorContents) {
+        if (acceptFile(new File(resource.getName()), selectorContents)) {
             inPublicApi.set(Boolean.TRUE);
             try {
                 delegate.addResource(resource, rootPrefix + destFileName, permissions);
@@ -818,14 +830,16 @@ public class AssemblyProxyArchiver implements Archiver {
     private static final class DefaultFileInfo implements FileInfo {
 
         private final File inputFile;
+        private final ContentSupplier contents;
 
-        DefaultFileInfo(final File inputFile) {
+        DefaultFileInfo(final File inputFile, final ContentSupplier contents) {
             this.inputFile = inputFile;
+            this.contents = contents;
         }
 
         @Override
         public InputStream getContents() throws IOException {
-            return Files.newInputStream(inputFile.toPath());
+            return contents.getContents();
         }
 
         @Override
