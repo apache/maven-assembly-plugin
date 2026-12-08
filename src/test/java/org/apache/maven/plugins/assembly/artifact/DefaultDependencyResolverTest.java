@@ -43,6 +43,7 @@ import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.artifact.ArtifactTypeRegistry;
 import org.eclipse.aether.graph.DefaultDependencyNode;
 import org.eclipse.aether.graph.Dependency;
+import org.eclipse.aether.graph.DependencyFilter;
 import org.eclipse.aether.resolution.DependencyRequest;
 import org.eclipse.aether.resolution.DependencyResult;
 import org.junit.jupiter.api.Test;
@@ -146,6 +147,16 @@ class DefaultDependencyResolverTest {
         assertEquals(
                 new HashSet<>(Arrays.asList(Artifact.SCOPE_COMPILE, Artifact.SCOPE_PROVIDED, Artifact.SCOPE_TEST)),
                 collectedScopes);
+
+        // The scope filter still selects leaves, at resolution time.
+        DependencyFilter filter = requestCaptor.getValue().getFilter();
+        for (Dependency dependency : collected) {
+            boolean expected = Artifact.SCOPE_COMPILE.equals(dependency.getScope());
+            assertEquals(
+                    expected,
+                    filter.accept(new DefaultDependencyNode(dependency), Collections.emptyList()),
+                    dependency.getScope());
+        }
     }
 
     @Test

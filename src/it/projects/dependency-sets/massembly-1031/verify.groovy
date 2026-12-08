@@ -27,7 +27,8 @@ def expectedFilenames = [
 
 File assemblyBasedir = new File( basedir, "target/massembly-1031-1-bin/" )
 
-assert assemblyBasedir.listFiles().length == expectedFilenames.size()
+// runtime set plus the "provided" directory
+assert assemblyBasedir.listFiles().length == expectedFilenames.size() + 1
 
 for ( fileName in expectedFilenames )
 {
@@ -37,5 +38,9 @@ for ( fileName in expectedFilenames )
 
 // commons-lang3 is provided and must be excluded
 assert !new File( assemblyBasedir, "commons-lang3-3.14.0.jar" ).exists()
+
+// the provided dependencySet holds exactly the provided declaration
+File providedDir = new File( assemblyBasedir, "provided" )
+assert providedDir.list().toList() == [ "commons-lang3-3.14.0.jar" ]
 
 return true

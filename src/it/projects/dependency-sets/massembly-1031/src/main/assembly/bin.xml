@@ -28,5 +28,10 @@ under the License.
       <outputDirectory></outputDirectory>
       <useProjectArtifact>false</useProjectArtifact>
     </dependencySet>
+    <dependencySet>
+      <outputDirectory>provided</outputDirectory>
+      <useProjectArtifact>false</useProjectArtifact>
+      <scope>provided</scope>
+    </dependencySet>
   </dependencySets>
 </assembly>
