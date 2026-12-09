@@ -31,6 +31,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 
+import org.apache.commons.io.function.IOSupplier;
 import org.apache.maven.plugins.assembly.AssemblerConfigurationSource;
 import org.apache.maven.plugins.assembly.InvalidAssemblerConfigurationException;
 import org.apache.maven.plugins.assembly.archive.ArchiveCreationException;
@@ -44,7 +45,6 @@ import org.apache.maven.plugins.assembly.utils.AssemblyFormatUtils;
 import org.apache.maven.plugins.assembly.utils.TypeConversionUtils;
 import org.codehaus.plexus.archiver.Archiver;
 import org.codehaus.plexus.archiver.ArchiverException;
-import org.codehaus.plexus.components.io.functions.ContentSupplier;
 import org.codehaus.plexus.components.io.functions.InputStreamTransformer;
 import org.codehaus.plexus.components.io.resources.PlexusIoFileResource;
 import org.codehaus.plexus.components.io.resources.PlexusIoResource;
@@ -131,7 +131,7 @@ public class FileItemAssemblyPhase implements AssemblyArchiverPhase, PhaseOrder 
                         configSource, fileItem.isFiltered(), Collections.emptySet(), fileItem.getLineEnding());
 
                 final PlexusIoResource resource;
-                final ContentSupplier contents;
+                final IOSupplier<InputStream> contents;
                 if (!fileItem.getSources().isEmpty()) {
                     List<File> contentSources =
                             new ArrayList<>(fileItem.getSources().size());
@@ -189,10 +189,11 @@ public class FileItemAssemblyPhase implements AssemblyArchiverPhase, PhaseOrder 
     }
 
     private static InputStream transform(
-            PlexusIoResource resource, ContentSupplier contents, InputStreamTransformer transformer)
+            PlexusIoResource resource, IOSupplier<InputStream> contents, InputStreamTransformer transformer)
             throws IOException {
-        InputStream input = contents.getContents();
+        InputStream input = contents.get();
         try {
+            // The returned stream may still read from input. Its consumer closes it on success.
             return transformer.transform(resource, input);
         } catch (IOException | RuntimeException e) {
             closeAfterFailure(input, e);

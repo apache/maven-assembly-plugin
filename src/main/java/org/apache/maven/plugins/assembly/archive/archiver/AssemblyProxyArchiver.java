@@ -31,6 +31,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.commons.io.function.IOSupplier;
 import org.apache.maven.plugins.assembly.filter.ContainerDescriptorHandler;
 import org.codehaus.plexus.archiver.ArchiveEntry;
 import org.codehaus.plexus.archiver.ArchiveFinalizer;
@@ -44,7 +45,6 @@ import org.codehaus.plexus.archiver.util.DefaultArchivedFileSet;
 import org.codehaus.plexus.archiver.util.DefaultFileSet;
 import org.codehaus.plexus.components.io.fileselectors.FileInfo;
 import org.codehaus.plexus.components.io.fileselectors.FileSelector;
-import org.codehaus.plexus.components.io.functions.ContentSupplier;
 import org.codehaus.plexus.components.io.resources.PlexusIoResource;
 import org.codehaus.plexus.components.io.resources.PlexusIoResourceCollection;
 import org.slf4j.Logger;
@@ -648,7 +648,7 @@ public class AssemblyProxyArchiver implements Archiver {
         return acceptFile(inputFile, () -> Files.newInputStream(inputFile.toPath()));
     }
 
-    private boolean acceptFile(final File inputFile, final ContentSupplier contents) {
+    private boolean acceptFile(final File inputFile, final IOSupplier<InputStream> contents) {
         if (!Boolean.TRUE.equals(inPublicApi.get())) {
             if (selectors != null) {
                 final FileInfo fileInfo = new DefaultFileInfo(inputFile, contents);
@@ -682,7 +682,7 @@ public class AssemblyProxyArchiver implements Archiver {
             final PlexusIoResource resource,
             final String destFileName,
             final int permissions,
-            final ContentSupplier selectorContents) {
+            final IOSupplier<InputStream> selectorContents) {
         if (acceptFile(new File(resource.getName()), selectorContents)) {
             inPublicApi.set(Boolean.TRUE);
             try {
@@ -830,16 +830,16 @@ public class AssemblyProxyArchiver implements Archiver {
     private static final class DefaultFileInfo implements FileInfo {
 
         private final File inputFile;
-        private final ContentSupplier contents;
+        private final IOSupplier<InputStream> contents;
 
-        DefaultFileInfo(final File inputFile, final ContentSupplier contents) {
+        DefaultFileInfo(final File inputFile, final IOSupplier<InputStream> contents) {
             this.inputFile = inputFile;
             this.contents = contents;
         }
 
         @Override
         public InputStream getContents() throws IOException {
-            return contents.getContents();
+            return contents.get();
         }
 
         @Override
