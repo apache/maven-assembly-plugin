@@ -131,7 +131,7 @@ mvn package
 
 When this build completes, you see a file in the `target` directory with a name similar to:
 
-```unknown
+```text
 target/sample-1.0-SNAPSHOT-jar-with-dependencies.jar
 ```
 
@@ -174,7 +174,7 @@ by specifying the `Main-Class` in a `configuration`/`archive`/`manifest`/`mainCl
 
 With this configuration, the `single` goal adds an entry like this in the `META-INF/MANIFEST.MF` file of the JAR it assembles:
 
-```unknown
+```text
 [...]
 Main-Class: org.sample.App
 ```

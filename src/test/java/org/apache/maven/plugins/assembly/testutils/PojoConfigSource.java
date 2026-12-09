@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Properties;
 
 import org.apache.maven.archiver.MavenArchiveConfiguration;
-import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugins.assembly.AssemblerConfigurationSource;
 import org.apache.maven.plugins.assembly.model.Assembly;
@@ -80,8 +79,6 @@ public class PojoConfigSource implements AssemblerConfigurationSource {
 
     private File descriptorSourceReference;
 
-    private ArtifactRepository localRepository;
-
     private File temporaryRootDirectory;
 
     private File archiveBaseDirectory;
@@ -93,8 +90,6 @@ public class PojoConfigSource implements AssemblerConfigurationSource {
     private boolean isIncludeProjectBuildFilter;
 
     private List<MavenProject> reactorProjects;
-
-    private List<ArtifactRepository> remoteRepository;
 
     private boolean isDryRun;
 
@@ -230,14 +225,6 @@ public class PojoConfigSource implements AssemblerConfigurationSource {
         this.jarArchiveConfiguration = jarArchiveConfiguration;
     }
 
-    public ArtifactRepository getLocalRepository() {
-        return localRepository;
-    }
-
-    public void setLocalRepository(ArtifactRepository localRepository) {
-        this.localRepository = localRepository;
-    }
-
     public File getTemporaryRootDirectory() {
         return temporaryRootDirectory;
     }
@@ -281,10 +268,6 @@ public class PojoConfigSource implements AssemblerConfigurationSource {
 
     public void setReactorProjects(List<MavenProject> reactorProjects) {
         this.reactorProjects = reactorProjects;
-    }
-
-    public List<ArtifactRepository> getRemoteRepositories() {
-        return remoteRepository;
     }
 
     public boolean isDryRun() {
@@ -401,10 +384,6 @@ public class PojoConfigSource implements AssemblerConfigurationSource {
 
     public void setIncludeProjectBuildFilter(boolean isIncludeProjectBuildFilter) {
         this.isIncludeProjectBuildFilter = isIncludeProjectBuildFilter;
-    }
-
-    public void setRemoteRepository(List<ArtifactRepository> remoteRepository) {
-        this.remoteRepository = remoteRepository;
     }
 
     public FixedStringSearchInterpolator getRepositoryInterpolator() {

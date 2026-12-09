@@ -36,7 +36,7 @@ under the License.
       <dependency>
         <groupId>org.junit.jupiter</groupId>
         <artifactId>junit-jupiter-api</artifactId>
-        <version>@versions.junit5@</version>
+        <version>@versions.junit@</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
@@ -82,7 +82,7 @@ under the License.
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-surefire-plugin</artifactId>
-          <version>@version.maven-surefire@</version>
+          <version>@version.maven-surefire-plugin@</version>
         </plugin>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>

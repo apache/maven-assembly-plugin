@@ -132,7 +132,7 @@ This rmeoves the output directory (normally, `target`) before building the assem
 
 When the Maven execution completes, the following directory structure is left:
 
-```unknown
+```text
 target/parent-1.0-src/
 `-- sources
     `-- child1
