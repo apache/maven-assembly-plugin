@@ -28,6 +28,8 @@ import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 
 import org.apache.maven.plugins.assembly.AssemblerConfigurationSource;
 import org.apache.maven.plugins.assembly.InvalidAssemblerConfigurationException;
@@ -87,6 +89,12 @@ import static java.util.Objects.requireNonNull;
 public class DefaultAssemblyArchiver implements AssemblyArchiver {
     private static final Logger LOGGER = LoggerFactory.getLogger(DefaultAssemblyArchiver.class);
 
+    /**
+     * Container descriptor handlers declared in {@code components.xml} are singletons which keep their configuration
+     * and collected content in fields, so only one assembly using handlers can be created at a time.
+     */
+    private static final Lock CONTAINER_DESCRIPTOR_HANDLERS_LOCK = new ReentrantLock();
+
     private final ArchiverManager archiverManager;
 
     private final List<AssemblyArchiverPhase> assemblyPhases;
@@ -135,6 +143,25 @@ public class DefaultAssemblyArchiver implements AssemblyArchiver {
             throws ArchiveCreationException, AssemblyFormattingException, InvalidAssemblerConfigurationException {
         validate(assembly);
 
+        if (assembly.getContainerDescriptorHandlers().isEmpty()) {
+            return doCreateArchive(assembly, fullName, format, configSource, outputTimestamp);
+        }
+
+        CONTAINER_DESCRIPTOR_HANDLERS_LOCK.lock();
+        try {
+            return doCreateArchive(assembly, fullName, format, configSource, outputTimestamp);
+        } finally {
+            CONTAINER_DESCRIPTOR_HANDLERS_LOCK.unlock();
+        }
+    }
+
+    private File doCreateArchive(
+            final Assembly assembly,
+            final String fullName,
+            final String format,
+            final AssemblerConfigurationSource configSource,
+            FileTime outputTimestamp)
+            throws ArchiveCreationException, AssemblyFormattingException, InvalidAssemblerConfigurationException {
         String filename = fullName;
         if (!configSource.isIgnoreDirFormatExtensions() || !format.startsWith("dir")) {
             filename += "." + format;
