@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -42,7 +43,7 @@ public final class ZipEntryModes {
      * Maps entry name to its unix mode ({@code st_mode}, including the file type bits).
      */
     public static Map<String, Integer> read(File zip) throws IOException {
-        byte[] data = java.nio.file.Files.readAllBytes(zip.toPath());
+        byte[] data = Files.readAllBytes(zip.toPath());
         ByteBuffer buf = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
 
         int eocd = -1;
