@@ -21,6 +21,7 @@ package org.apache.maven.plugins.assembly.filter;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -148,7 +149,7 @@ class SimpleAggregatingDescriptorHandlerTest {
             }
 
             @Override
-            public java.io.InputStream getContents() {
+            public InputStream getContents() {
                 return new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8));
             }
         };
