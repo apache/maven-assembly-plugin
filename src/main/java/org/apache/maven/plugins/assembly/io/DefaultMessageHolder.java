@@ -186,7 +186,7 @@ class DefaultMessageHolder implements MessageHolder {
     }
 
     private static final class Message {
-        private StringBuffer message = new StringBuffer();
+        private StringBuilder message = new StringBuilder();
 
         private Throwable error;
 
@@ -221,7 +221,7 @@ class DefaultMessageHolder implements MessageHolder {
          * @return Sequence.
          */
         public CharSequence render() {
-            StringBuffer buffer = new StringBuffer();
+            StringBuilder buffer = new StringBuilder();
 
             if (onDemandSink == null) {
                 buffer.append('[')
