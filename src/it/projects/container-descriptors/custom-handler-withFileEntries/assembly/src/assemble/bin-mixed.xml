@@ -34,6 +34,7 @@ under the License.
       <source>src/config/a/file.txt</source>
       <outputDirectory>a</outputDirectory>
       <destName>file.txt</destName>
+      <filtered>true</filtered>
     </file>
   </files>
   
