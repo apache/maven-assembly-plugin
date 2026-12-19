@@ -209,8 +209,7 @@ public final class AssemblyFormatUtils {
         if (mainProject != null) {
             // 5
             return FixedStringSearchInterpolator.create(
-                    new org.codehaus.plexus.interpolation.fixed.PrefixedObjectValueSource(
-                            InterpolationConstants.PROJECT_PREFIXES, mainProject, true));
+                    new PrefixedObjectValueSource(InterpolationConstants.PROJECT_PREFIXES, mainProject, true));
         } else {
             return FixedStringSearchInterpolator.empty();
         }

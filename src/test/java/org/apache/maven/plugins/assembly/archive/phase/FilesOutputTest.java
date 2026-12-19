@@ -19,12 +19,15 @@
 package org.apache.maven.plugins.assembly.archive.phase;
 
 import java.io.File;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.attribute.PosixFilePermission;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import com.github.luben.zstd.util.Native;
 import org.apache.maven.plugins.assembly.testutils.AssemblyRunner;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
@@ -54,7 +57,7 @@ class FilesOutputTest {
         return sb.append("</file></files>").toString();
     }
 
-    private static List<String> lines(File f, java.nio.charset.Charset charset) throws Exception {
+    private static List<String> lines(File f, Charset charset) throws Exception {
         return Files.readAllLines(f.toPath(), charset);
     }
 
@@ -91,10 +94,8 @@ class FilesOutputTest {
                         "</files>"),
                 "dir");
 
-        assertEquals(
-                java.util.Arrays.asList("file A", "boo"), lines(new File(out, "a/file.txt"), StandardCharsets.UTF_8));
-        assertEquals(
-                java.util.Arrays.asList("file B", "boo"), lines(new File(out, "b/file.txt"), StandardCharsets.UTF_8));
+        assertEquals(Arrays.asList("file A", "boo"), lines(new File(out, "a/file.txt"), StandardCharsets.UTF_8));
+        assertEquals(Arrays.asList("file B", "boo"), lines(new File(out, "b/file.txt"), StandardCharsets.UTF_8));
     }
 
     @Test
@@ -212,7 +213,7 @@ class FilesOutputTest {
 
     private static boolean zstdNativeLibraryLoads() {
         try {
-            com.github.luben.zstd.util.Native.load();
+            Native.load();
             return true;
         } catch (UnsatisfiedLinkError | NoClassDefFoundError e) {
             return false;

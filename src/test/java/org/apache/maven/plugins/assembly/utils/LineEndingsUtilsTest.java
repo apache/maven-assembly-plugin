@@ -18,12 +18,13 @@
  */
 package org.apache.maven.plugins.assembly.utils;
 
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.nio.charset.Charset;
 import java.nio.file.Files;
 
 import org.apache.commons.io.IOUtils;
@@ -223,14 +224,14 @@ class LineEndingsUtilsTest {
         dest.deleteOnExit();
 
         try (StringReader sourceReader = new StringReader(test);
-                FileWriter sourceWriter = new FileWriter(source)) {
+                BufferedWriter sourceWriter = Files.newBufferedWriter(source.toPath(), Charset.defaultCharset())) {
             IOUtils.copy(sourceReader, sourceWriter);
         }
 
         // Using platform encoding for the conversion tests in this class is OK
         LineEndingsUtils.convertLineEndings(source, dest, lineEndingChars, eof, null);
 
-        try (FileReader destReader = new FileReader(dest);
+        try (BufferedReader destReader = Files.newBufferedReader(dest.toPath(), Charset.defaultCharset());
                 StringWriter destWriter = new StringWriter()) {
             IOUtils.copy(destReader, destWriter);
             assertEquals(check, destWriter.toString());

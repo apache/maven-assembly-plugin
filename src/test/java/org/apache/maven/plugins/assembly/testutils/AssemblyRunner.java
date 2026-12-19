@@ -23,6 +23,8 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Properties;
@@ -194,10 +196,10 @@ public final class AssemblyRunner {
      * Relative, '/'-separated paths of everything below {@code root} (directories carry a trailing '/'), sorted.
      */
     public static Set<String> listing(File root) throws IOException {
-        try (Stream<java.nio.file.Path> walk = Files.walk(root.toPath())) {
+        try (Stream<Path> walk = Files.walk(root.toPath())) {
             return walk.filter(p -> !p.equals(root.toPath()))
                     .map(p -> root.toPath().relativize(p).toString().replace(File.separatorChar, '/')
-                            + (Files.isDirectory(p, java.nio.file.LinkOption.NOFOLLOW_LINKS) ? "/" : ""))
+                            + (Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS) ? "/" : ""))
                     .collect(Collectors.toCollection(TreeSet::new));
         }
     }
