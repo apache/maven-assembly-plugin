@@ -20,16 +20,17 @@ package org.apache.maven.plugins.assembly.utils;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
-import java.io.File;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
+import java.nio.file.Path;
 
 import org.apache.commons.io.IOUtils;
 import org.apache.maven.plugins.assembly.format.AssemblyFormattingException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -40,6 +41,9 @@ class LineEndingsUtilsTest {
     private static final String CRLF = "\r\n";
 
     private static final String LF = "\n";
+
+    @TempDir
+    private Path tempDir;
 
     @Test
     void shouldWorkCauseWeTestJdkEnumConversion() {
@@ -218,20 +222,18 @@ class LineEndingsUtilsTest {
 
     private void testConversion(String test, String check, LineEndings lineEndingChars, Boolean eof)
             throws IOException {
-        File source = Files.createTempFile("line-conversion-test-in.", "").toFile();
-        source.deleteOnExit();
-        File dest = Files.createTempFile("line-conversion-test-out.", "").toFile();
-        dest.deleteOnExit();
+        Path source = Files.createFile(tempDir.resolve("line-conversion-test-in"));
+        Path dest = Files.createFile(tempDir.resolve("line-conversion-test-out"));
 
         try (StringReader sourceReader = new StringReader(test);
-                BufferedWriter sourceWriter = Files.newBufferedWriter(source.toPath(), Charset.defaultCharset())) {
+                BufferedWriter sourceWriter = Files.newBufferedWriter(source, Charset.defaultCharset())) {
             IOUtils.copy(sourceReader, sourceWriter);
         }
 
         // Using platform encoding for the conversion tests in this class is OK
-        LineEndingsUtils.convertLineEndings(source, dest, lineEndingChars, eof, null);
+        LineEndingsUtils.convertLineEndings(source.toFile(), dest.toFile(), lineEndingChars, eof, null);
 
-        try (BufferedReader destReader = Files.newBufferedReader(dest.toPath(), Charset.defaultCharset());
+        try (BufferedReader destReader = Files.newBufferedReader(dest, Charset.defaultCharset());
                 StringWriter destWriter = new StringWriter()) {
             IOUtils.copy(destReader, destWriter);
             assertEquals(check, destWriter.toString());
