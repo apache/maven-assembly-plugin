@@ -85,8 +85,7 @@ public class DefaultAssemblyReaderTest {
 
     @Test
     void includeSiteInAssemblyShouldFailIfSiteDirectoryNonExistent() throws Exception {
-        final File siteDir = Files.createTempFile("assembly-reader.", ".test").toFile();
-        siteDir.delete();
+        final File siteDir = new File(temporaryFolder, "assembly-reader.test");
 
         when(configSource.getSiteDirectory()).thenReturn(siteDir);
 
