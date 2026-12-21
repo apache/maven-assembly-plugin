@@ -46,6 +46,8 @@ public class AddDirectoryTask {
 
     private boolean useDefaultExcludes = true;
 
+    private boolean includeEmptyDirectories = true;
+
     private int directoryMode = -1;
 
     private int fileMode = -1;
@@ -123,6 +125,7 @@ public class AddDirectoryTask {
                     fs.setDirectory(directory);
                     fs.setIncludes(includesArray);
                     fs.setExcludes(excludesArray);
+                    fs.setIncludingEmptyDirectories(includeEmptyDirectories);
                     if (transformer != null) {
                         fs.setStreamTransformer(transformer);
                     }
@@ -175,5 +178,9 @@ public class AddDirectoryTask {
 
     public void setUseDefaultExcludes(final boolean useDefaultExcludes) {
         this.useDefaultExcludes = useDefaultExcludes;
+    }
+
+    public void setIncludeEmptyDirectories(final boolean includeEmptyDirectories) {
+        this.includeEmptyDirectories = includeEmptyDirectories;
     }
 }
