@@ -49,6 +49,7 @@ import org.apache.maven.plugins.assembly.model.ModuleBinaries;
 import org.apache.maven.plugins.assembly.model.ModuleSet;
 import org.apache.maven.project.MavenProject;
 import org.codehaus.plexus.util.StringUtils;
+import org.eclipse.aether.DefaultRepositorySystemSession;
 import org.eclipse.aether.RepositorySystem;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.collection.CollectRequest;
@@ -60,6 +61,7 @@ import org.eclipse.aether.graph.DependencyVisitor;
 import org.eclipse.aether.resolution.DependencyRequest;
 import org.eclipse.aether.resolution.DependencyResult;
 import org.eclipse.aether.util.filter.DependencyFilterUtils;
+import org.eclipse.aether.util.graph.traverser.StaticDependencyTraverser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -230,11 +232,13 @@ public class DefaultDependencyResolver implements DependencyResolver {
         collectRequest.setDependencies(dependencies);
         collectRequest.setRootArtifact(RepositoryUtils.toArtifact(project.getArtifact()));
 
-        DependencyFilter resolutionFilter = (node, parents) ->
-                scopeDependencyFilter.accept(node, parents) && (transitive || isDirectDependency(node, parents));
-        DependencyRequest request = new DependencyRequest(collectRequest, resolutionFilter);
-
-        DependencyResult dependencyResult = repositorySystem.resolveDependencies(repositorySession, request);
+        // Read direct descriptors for relocations, but do not collect their dependencies.
+        RepositorySystemSession session = transitive
+                ? repositorySession
+                : new DefaultRepositorySystemSession(repositorySession)
+                        .setDependencyTraverser(new StaticDependencyTraverser(false));
+        DependencyRequest request = new DependencyRequest(collectRequest, scopeDependencyFilter);
+        DependencyResult dependencyResult = repositorySystem.resolveDependencies(session, request);
 
         // cache for artifact mapping
         Map<org.eclipse.aether.artifact.Artifact, Artifact> aetherToMavenArtifacts = new HashMap<>();
@@ -261,9 +265,7 @@ public class DefaultDependencyResolver implements DependencyResolver {
                 if (dependency != null) {
                     Artifact artifact = aetherToMavenArtifacts.computeIfAbsent(
                             dependency.getArtifact(), RepositoryUtils::toArtifact);
-                    if ((transitive || isDirectDependency(stack))
-                            && artifact.isResolved()
-                            && artifact.getFile() != null) {
+                    if (artifact.isResolved() && artifact.getFile() != null) {
                         List<String> depTrail = new ArrayList<>();
                         stack.descendingIterator().forEachRemaining(depTrail::add);
                         artifact.setDependencyTrail(depTrail);
@@ -278,26 +280,5 @@ public class DefaultDependencyResolver implements DependencyResolver {
         });
 
         return artifacts;
-    }
-
-    private static boolean isDirectDependency(Deque<String> stack) {
-        // The stack contains only the project and current node for direct dependencies.
-        return stack.size() == 2;
-    }
-
-    private static boolean isDirectDependency(DependencyNode node, List<DependencyNode> parents) {
-        int depth = parents == null ? 0 : parents.size();
-
-        // Maven Resolver 2.0.13 includes the node itself in the parent list, unlike Resolver 1.x and newer 2.x.
-        if (parents != null) {
-            for (DependencyNode parent : parents) {
-                if (parent == node) {
-                    depth--;
-                    break;
-                }
-            }
-        }
-
-        return depth <= 1;
     }
 }

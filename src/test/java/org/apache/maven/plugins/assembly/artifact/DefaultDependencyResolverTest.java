@@ -40,7 +40,6 @@ import org.eclipse.aether.RepositorySystem;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.graph.DefaultDependencyNode;
 import org.eclipse.aether.graph.Dependency;
-import org.eclipse.aether.graph.DependencyFilter;
 import org.eclipse.aether.resolution.DependencyRequest;
 import org.eclipse.aether.resolution.DependencyResult;
 import org.junit.jupiter.api.Test;
@@ -54,6 +53,7 @@ import org.mockito.quality.Strictness;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -124,30 +124,21 @@ class DefaultDependencyResolverTest {
         Artifact directArtifact = newArtifact("g.id", "direct", "1");
         DefaultDependencyNode directNode = new DefaultDependencyNode(new Dependency(
                 new org.eclipse.aether.artifact.DefaultArtifact("g.id:direct:1").setFile(new File(".")), "runtime"));
-        DefaultDependencyNode transitiveNode = new DefaultDependencyNode(new Dependency(
-                new org.eclipse.aether.artifact.DefaultArtifact("g.id:transitive:1").setFile(new File(".")),
-                "runtime"));
-        directNode.setChildren(Collections.singletonList(transitiveNode));
-
         DependencyResult dependencyResult = new DependencyResult(new DependencyRequest());
         DefaultDependencyNode rootDependencyNode = new DefaultDependencyNode((Dependency) null);
         rootDependencyNode.setChildren(Collections.singletonList(directNode));
         dependencyResult.setRoot(rootDependencyNode);
 
-        when(repositorySystem.resolveDependencies(eq(systemSession), any())).thenReturn(dependencyResult);
+        when(repositorySystem.resolveDependencies(any(), any())).thenReturn(dependencyResult);
 
         final ResolutionManagementInfo info = new ResolutionManagementInfo();
         resolver.updateDependencySetResolutionRequirements(systemSession, ds, info, project);
         assertEquals(Collections.singleton(directArtifact), info.getArtifacts());
 
-        ArgumentCaptor<DependencyRequest> requestCaptor = ArgumentCaptor.forClass(DependencyRequest.class);
-        verify(repositorySystem).resolveDependencies(eq(systemSession), requestCaptor.capture());
-        DependencyFilter filter = requestCaptor.getValue().getFilter();
-
-        assertTrue(filter.accept(directNode, Collections.singletonList(rootDependencyNode)));
-        assertTrue(filter.accept(directNode, Arrays.asList(directNode, rootDependencyNode)));
-        assertFalse(filter.accept(transitiveNode, Arrays.asList(directNode, rootDependencyNode)));
-        assertFalse(filter.accept(transitiveNode, Arrays.asList(transitiveNode, directNode, rootDependencyNode)));
+        ArgumentCaptor<RepositorySystemSession> session = ArgumentCaptor.forClass(RepositorySystemSession.class);
+        verify(repositorySystem).resolveDependencies(session.capture(), any());
+        assertNotSame(systemSession, session.getValue());
+        assertFalse(session.getValue().getDependencyTraverser().traverseDependency(directNode.getDependency()));
     }
 
     @Test
@@ -160,7 +151,7 @@ class DefaultDependencyResolverTest {
 
         DependencyResult dependencyResult = new DependencyResult(new DependencyRequest());
         dependencyResult.setRoot(new DefaultDependencyNode((Dependency) null));
-        when(repositorySystem.resolveDependencies(eq(systemSession), any())).thenReturn(dependencyResult);
+        when(repositorySystem.resolveDependencies(any(), any())).thenReturn(dependencyResult);
 
         final ResolutionManagementInfo info = new ResolutionManagementInfo();
         resolver.updateDependencySetResolutionRequirements(systemSession, ds, info, project);
