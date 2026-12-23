@@ -39,7 +39,7 @@ under the License.
         <dependencies>
           <dependency>
             <groupId>org.test</groupId>
-            <artifactId>handler-def</artifactId>
+            <artifactId>handler-def-file-entries</artifactId>
             <version>1</version>
           </dependency>
         </dependencies>
