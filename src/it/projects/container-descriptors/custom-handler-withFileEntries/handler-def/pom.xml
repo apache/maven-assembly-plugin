@@ -30,6 +30,6 @@ under the License.
 
   <groupId>org.test</groupId>
   <version>1</version>
-  <artifactId>handler-def</artifactId>
+  <artifactId>handler-def-file-entries</artifactId>
   
 </project>
