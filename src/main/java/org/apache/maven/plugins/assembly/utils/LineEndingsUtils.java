@@ -18,6 +18,7 @@
  */
 package org.apache.maven.plugins.assembly.utils;
 
+import java.io.BufferedInputStream;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
@@ -120,9 +121,10 @@ public final class LineEndingsUtils {
      */
     @SuppressWarnings("resource")
     public static InputStream lineEndingConverter(InputStream in, LineEndings lineEndings) throws IOException {
+        // the converters read single bytes, which is a system call each on an unbuffered file stream
         return lineEndings.isNewLine()
-                ? new LinuxLineFeedInputStream(in, false)
-                : lineEndings.isCrLF() ? new WindowsLineFeedInputStream(in, false) : in;
+                ? new LinuxLineFeedInputStream(new BufferedInputStream(in), false)
+                : lineEndings.isCrLF() ? new WindowsLineFeedInputStream(new BufferedInputStream(in), false) : in;
     }
 
     public static LineEndings getLineEnding(/* nullable */ String lineEnding) throws AssemblyFormattingException {
