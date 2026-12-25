@@ -20,12 +20,17 @@ package org.apache.maven.plugins.assembly.utils;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
+import java.io.ByteArrayInputStream;
+import java.io.FilterInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.apache.commons.io.IOUtils;
 import org.apache.maven.plugins.assembly.format.AssemblyFormattingException;
@@ -218,6 +223,30 @@ class LineEndingsUtilsTest {
         String check = "This is a \ntest.";
 
         testConversion(test, check, LineEndings.lf, false);
+    }
+
+    @Test
+    void lineEndingConverterReadsTheSourceInBlocks() throws Exception {
+        assertSourceIsReadInBlocks(LineEndings.unix);
+        assertSourceIsReadInBlocks(LineEndings.windows);
+    }
+
+    private static void assertSourceIsReadInBlocks(LineEndings lineEndings) throws IOException {
+        AtomicInteger reads = new AtomicInteger();
+        InputStream source =
+                new FilterInputStream(new ByteArrayInputStream("a\r\nb\nc".getBytes(StandardCharsets.UTF_8))) {
+                    @Override
+                    public int read() throws IOException {
+                        reads.incrementAndGet();
+                        return super.read();
+                    }
+                };
+
+        try (InputStream converted = LineEndingsUtils.lineEndingConverter(source, lineEndings)) {
+            String eol = lineEndings.getLineEndingCharacters();
+            assertEquals("a" + eol + "b" + eol + "c", IOUtils.toString(converted, StandardCharsets.UTF_8));
+        }
+        assertEquals(0, reads.get(), "single-byte reads");
     }
 
     private void testConversion(String test, String check, LineEndings lineEndingChars, Boolean eof)
