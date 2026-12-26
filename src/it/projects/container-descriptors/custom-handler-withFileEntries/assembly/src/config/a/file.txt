@@ -1,1 +1,1 @@
-file A
+file A ${project.version}
