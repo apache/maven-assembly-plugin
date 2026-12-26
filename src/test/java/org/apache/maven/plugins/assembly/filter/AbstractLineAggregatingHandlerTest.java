@@ -20,17 +20,97 @@ package org.apache.maven.plugins.assembly.filter;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
 
+import org.apache.commons.io.IOUtils;
 import org.codehaus.plexus.archiver.ArchiverException;
 import org.codehaus.plexus.archiver.diags.NoOpArchiver;
+import org.codehaus.plexus.archiver.zip.ZipArchiver;
 import org.codehaus.plexus.components.io.fileselectors.FileInfo;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class AbstractLineAggregatingHandlerTest {
+
+    @Test
+    void updateOnlyShouldCompareTheMergedServices(@TempDir Path directory) throws IOException {
+        Path archive = directory.resolve("services.zip");
+        String name = "META-INF/services/example.Service";
+        FileTime original = FileTime.fromMillis(1_600_000_000_000L);
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(archive))) {
+            ZipEntry entry = new ZipEntry(name);
+            entry.setLastModifiedTime(original);
+            zip.putNextEntry(entry);
+            zip.write("example.First\n".getBytes(StandardCharsets.UTF_8));
+        }
+        Files.setLastModifiedTime(archive, original);
+
+        updateArchive(archive, Collections.singletonMap(name, Collections.singletonList("example.First")));
+        assertEquals(original, Files.getLastModifiedTime(archive));
+
+        // Also detect a replacement of the same size.
+        setFutureTimestamp(archive);
+        updateArchive(archive, Collections.singletonMap(name, Collections.singletonList("example.Other")));
+        try (ZipFile zip = new ZipFile(archive.toFile())) {
+            assertEquals(
+                    "example.Other\n",
+                    IOUtils.toString(zip.getInputStream(zip.getEntry(name)), StandardCharsets.UTF_8));
+        }
+    }
+
+    @Test
+    void updateOnlyShouldRemoveAServiceNoLongerInTheAssembly(@TempDir Path directory) throws IOException {
+        Path archive = directory.resolve("services.zip");
+        Map<String, List<String>> services = new HashMap<>();
+        String retained = "META-INF/services/example.Retained";
+        String removed = "META-INF/services/example.Removed";
+        services.put(retained, Collections.singletonList("example.First"));
+        services.put(removed, Collections.singletonList("example.Second"));
+        updateArchive(archive, services);
+        try (ZipFile zip = new ZipFile(archive.toFile())) {
+            assertNotNull(zip.getEntry(removed));
+        }
+
+        setFutureTimestamp(archive);
+        services.remove(removed);
+        updateArchive(archive, services);
+        try (ZipFile zip = new ZipFile(archive.toFile())) {
+            assertNotNull(zip.getEntry(retained));
+            assertNull(zip.getEntry(removed));
+        }
+    }
+
+    // A newer archive ensures the temporary file's creation time alone cannot trigger a rebuild.
+    private static void setFutureTimestamp(Path archive) throws IOException {
+        Files.setLastModifiedTime(
+                archive, FileTime.fromMillis(System.currentTimeMillis() + TimeUnit.HOURS.toMillis(1)));
+    }
+
+    private static void updateArchive(Path archive, Map<String, List<String>> services) throws IOException {
+        MetaInfServicesHandler handler = new MetaInfServicesHandler();
+        handler.setCatalog(services);
+        ZipArchiver archiver = new ZipArchiver();
+        archiver.setDestFile(archive.toFile());
+        archiver.setForced(false);
+        handler.finalizeArchiveCreation(archiver);
+        archiver.createArchive();
+    }
 
     @Test
     void addToArchiveShouldPropagateIOExceptionWhenAggregationWriteFails() {
@@ -64,6 +144,6 @@ class AbstractLineAggregatingHandlerTest {
         handler.setCatalog(Collections.singletonMap(
                 "META-INF/services/example.Service", Collections.singletonList("com.example.Service")));
 
-        assertThrows(ArchiverException.class, () -> handler.addToArchive(new NoOpArchiver()));
+        assertThrows(ArchiverException.class, () -> handler.finalizeArchiveCreation(new NoOpArchiver()));
     }
 }
