@@ -21,14 +21,24 @@ package org.apache.maven.plugins.assembly.archive;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.apache.maven.model.Model;
 import org.apache.maven.plugins.assembly.AssemblerConfigurationSource;
 import org.apache.maven.plugins.assembly.InvalidAssemblerConfigurationException;
 import org.apache.maven.plugins.assembly.archive.phase.AssemblyArchiverPhase;
+import org.apache.maven.plugins.assembly.filter.ContainerDescriptorHandler;
 import org.apache.maven.plugins.assembly.model.Assembly;
+import org.apache.maven.plugins.assembly.model.ContainerDescriptorHandlerConfig;
 import org.apache.maven.plugins.assembly.mojos.AbstractAssemblyMojo;
 import org.apache.maven.plugins.assembly.testutils.PojoConfigSource;
 import org.apache.maven.project.MavenProject;
@@ -64,6 +74,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -354,6 +365,67 @@ public class DefaultAssemblyArchiverTest {
 
         // result of easymock migration, should be assert of expected result instead of verifying methodcalls
         verify(archiverManager).getArchiver("tar.ZZZ");
+    }
+
+    @Test
+    void assembliesUsingContainerDescriptorHandlersAreNotCreatedConcurrently() throws Exception {
+        assertEquals(1, maxConcurrentAssemblies(true));
+    }
+
+    @Test
+    void assembliesWithoutContainerDescriptorHandlersAreCreatedConcurrently() throws Exception {
+        assertEquals(2, maxConcurrentAssemblies(false));
+    }
+
+    private int maxConcurrentAssemblies(boolean withHandler) throws Exception {
+        when(archiverManager.getArchiver("zip")).thenAnswer(invocation -> mock(Archiver.class));
+
+        final AssemblerConfigurationSource configSource = mock(AssemblerConfigurationSource.class);
+        when(configSource.getTemporaryRootDirectory()).thenReturn(new File(temporaryFolder, "temp"));
+        when(configSource.getOutputDirectory()).thenReturn(newFolder(temporaryFolder, "out"));
+        when(configSource.getFinalName()).thenReturn("finalName");
+        when(configSource.getWorkingDirectory()).thenReturn(new File("."));
+
+        final AtomicInteger running = new AtomicInteger();
+        final AtomicInteger maxRunning = new AtomicInteger();
+        final CountDownLatch bothInside = new CountDownLatch(2);
+        final AssemblyArchiverPhase phase = mock(AssemblyArchiverPhase.class);
+        doAnswer(invocation -> {
+                    maxRunning.accumulateAndGet(running.incrementAndGet(), Math::max);
+                    bothInside.countDown();
+                    // times out when the other assembly is not allowed in
+                    bothInside.await(1, TimeUnit.SECONDS);
+                    running.decrementAndGet();
+                    return null;
+                })
+                .when(phase)
+                .execute(any(), any(), any());
+
+        final Assembly assembly = new Assembly();
+        assembly.setId("id");
+        if (withHandler) {
+            final ContainerDescriptorHandlerConfig config = new ContainerDescriptorHandlerConfig();
+            config.setHandlerName("handler");
+            assembly.addContainerDescriptorHandler(config);
+        }
+        final DefaultAssemblyArchiver subject = new DefaultAssemblyArchiver(
+                archiverManager,
+                Collections.singletonList(phase),
+                Collections.singletonMap("handler", mock(ContainerDescriptorHandler.class)),
+                container,
+                configurator,
+                buildContext);
+
+        final ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            final Callable<File> task = () -> subject.createArchive(assembly, "full-name", "zip", configSource, null);
+            for (Future<File> future : executor.invokeAll(Arrays.asList(task, task))) {
+                future.get();
+            }
+        } finally {
+            executor.shutdown();
+        }
+        return maxRunning.get();
     }
 
     private DefaultAssemblyArchiver createSubject(final List<AssemblyArchiverPhase> phases) {
