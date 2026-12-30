@@ -19,6 +19,8 @@
 package org.apache.maven.plugins.assembly.archive.task;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -120,7 +122,15 @@ public class AddDirectoryTask {
                     final DefaultFileSet fs = new DefaultFileSet();
                     fs.setUsingDefaultExcludes(useDefaultExcludes);
                     fs.setPrefix(outputDirectory);
-                    fs.setDirectory(directory);
+                    File sourceDirectory = directory;
+                    if (Files.isSymbolicLink(directory.toPath())) {
+                        try {
+                            sourceDirectory = directory.toPath().toRealPath().toFile();
+                        } catch (IOException e) {
+                            throw new ArchiveCreationException("Cannot resolve source directory: " + directory, e);
+                        }
+                    }
+                    fs.setDirectory(sourceDirectory);
                     fs.setIncludes(includesArray);
                     fs.setExcludes(excludesArray);
                     if (transformer != null) {

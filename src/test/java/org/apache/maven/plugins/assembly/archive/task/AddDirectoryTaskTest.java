@@ -19,6 +19,9 @@
 package org.apache.maven.plugins.assembly.archive.task;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collections;
 
 import org.codehaus.plexus.archiver.Archiver;
@@ -27,10 +30,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -47,6 +53,22 @@ class AddDirectoryTaskTest {
     @BeforeEach
     void setUp() {
         this.archiver = mock(Archiver.class);
+    }
+
+    @Test
+    void resolvesSymlinkUsedAsFileSetRoot() throws Exception {
+        Path target = Files.createDirectory(temporaryFolder.toPath().resolve("target"));
+        Path link = temporaryFolder.toPath().resolve("link");
+        try {
+            Files.createSymbolicLink(link, target);
+        } catch (UnsupportedOperationException | IOException e) {
+            assumeTrue(false, "Symbolic links unavailable: " + e);
+        }
+        AddDirectoryTask task = new AddDirectoryTask(link.toFile());
+        task.execute(archiver);
+        ArgumentCaptor<FileSet> files = ArgumentCaptor.forClass(FileSet.class);
+        verify(archiver).addFileSet(files.capture());
+        assertEquals(target.toRealPath().toFile(), files.getValue().getDirectory());
     }
 
     @Test
