@@ -421,6 +421,16 @@ class ModuleSetAssemblyPhaseTest {
     }
 
     @Test
+    void addModuleBinariesSkipsMissingAttachmentWhenConfigured() throws Exception {
+        ModuleBinaries binaries = new ModuleBinaries();
+        binaries.setAttachmentClassifier("javadoc");
+        binaries.setSkipMissingAttachments(true);
+        MavenProject project = createProject("group", "artifact", "version", null);
+
+        phase.addModuleBinaries(null, null, binaries, singleton(project), null, null);
+    }
+
+    @Test
     void addModuleBinariesShouldAddOneModuleArtifactAndNoDeps() throws Exception {
         Artifact artifact = mock(Artifact.class);
         final File artifactFile = File.createTempFile("junit", null, temporaryFolder);

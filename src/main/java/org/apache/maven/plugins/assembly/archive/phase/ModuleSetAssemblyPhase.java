@@ -225,6 +225,7 @@ public class ModuleSetAssemblyPhase implements AssemblyArchiverPhase, PhaseOrder
         }
 
         final Map<MavenProject, Artifact> chosenModuleArtifacts = new HashMap<>();
+        final Set<MavenProject> skippedProjects = new LinkedHashSet<>();
 
         for (final MavenProject project : moduleProjects) {
             Artifact artifact;
@@ -239,6 +240,11 @@ public class ModuleSetAssemblyPhase implements AssemblyArchiverPhase, PhaseOrder
                 artifact = MavenProjects.findArtifactByClassifier(project, classifier);
 
                 if (artifact == null) {
+                    if (binaries.isSkipMissingAttachments()) {
+                        LOGGER.debug("Skipping module without attachment " + classifier + ": " + project.getId());
+                        skippedProjects.add(project);
+                        continue;
+                    }
                     throw new InvalidAssemblerConfigurationException(
                             "Cannot find attachment with classifier: " + classifier + " in module project: "
                                     + project.getId() + ". Please exclude this module from the module-set.");
@@ -249,6 +255,7 @@ public class ModuleSetAssemblyPhase implements AssemblyArchiverPhase, PhaseOrder
             addModuleArtifact(artifact, project, archiver, configSource, binaries);
         }
 
+        moduleProjects.removeAll(skippedProjects);
         final List<DependencySet> depSets = getDependencySets(binaries);
 
         if (depSets != null) {
