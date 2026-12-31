@@ -948,6 +948,15 @@
           </description>
         </field>
         <field>
+          <name>skipMissingAttachments</name>
+          <type>boolean</type>
+          <defaultValue>false</defaultValue>
+          <description>
+          If true, skip modules without an attachment matching attachmentClassifier.
+          Otherwise, a missing attachment causes assembly to fail.
+          </description>
+        </field>
+        <field>
           <name>includeDependencies</name>
           <version>1.1.2+</version>
           <type>boolean</type>
