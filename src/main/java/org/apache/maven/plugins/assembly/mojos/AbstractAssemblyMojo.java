@@ -120,7 +120,7 @@ public abstract class AbstractAssemblyMojo extends AbstractMojo implements Assem
     /**
      * The output directory of the assembled distribution file.
      */
-    @Parameter(defaultValue = "${project.build.directory}", required = true)
+    @Parameter(property = "assembly.outputDirectory", defaultValue = "${project.build.directory}", required = true)
     private File outputDirectory;
 
     /**
@@ -128,13 +128,16 @@ public abstract class AbstractAssemblyMojo extends AbstractMojo implements Assem
      * <b>NOTE:</b> This parameter has only impact on name in project target directory,
      * installed/deployed artifacts will follow convention for artifact names.
      */
-    @Parameter(defaultValue = "${project.build.finalName}", required = true)
+    @Parameter(property = "assembly.finalName", defaultValue = "${project.build.finalName}", required = true)
     private String finalName;
 
     /**
      * Directory to unpack JARs into if needed
      */
-    @Parameter(defaultValue = "${project.build.directory}/assembly/work", required = true)
+    @Parameter(
+            property = "assembly.workDirectory",
+            defaultValue = "${project.build.directory}/assembly/work",
+            required = true)
     private File workDirectory;
 
     /**
