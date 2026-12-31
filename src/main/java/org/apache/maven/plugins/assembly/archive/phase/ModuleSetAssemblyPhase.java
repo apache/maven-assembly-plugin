@@ -466,6 +466,7 @@ public class ModuleSetAssemblyPhase implements AssemblyArchiverPhase, PhaseOrder
         fs.setFileMode(fileSet.getFileMode());
         fs.setIncludes(fileSet.getIncludes());
         fs.setLineEnding(fileSet.getLineEnding());
+        fs.setIncludeEmptyDirectories(fileSet.isIncludeEmptyDirectories());
 
         FixedStringSearchInterpolator moduleProjectInterpolator =
                 AssemblyFormatUtils.moduleProjectInterpolator(moduleProject);

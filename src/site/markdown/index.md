@@ -70,6 +70,7 @@ For more information about the goals that are available in the Assembly Plugin, 
 
 ## Assembly and Component Descriptor Schemas (XSD)
 
+- [https://maven.apache.org/xsd/assembly-2.3.0.xsd](/xsd/assembly-2.3.0.xsd), [https://maven.apache.org/xsd/assembly-component-2.3.0.xsd](/xsd/assembly-component-2.3.0.xsd) (for version 3.9.0 and higher)
 - [https://maven.apache.org/xsd/assembly-2.2.0.xsd](/xsd/assembly-2.2.0.xsd), [https://maven.apache.org/xsd/assembly-component-2.2.0.xsd](/xsd/assembly-component-2.2.0.xsd) (for version 3.6.0 and higher)
 - [https://maven.apache.org/xsd/assembly-2.1.1.xsd](/xsd/assembly-2.1.1.xsd), [https://maven.apache.org/xsd/assembly-component-2.1.1.xsd](/xsd/assembly-component-2.1.1.xsd) (for version 3.4.0 and higher)
 - [https://maven.apache.org/xsd/assembly-2.1.0.xsd](/xsd/assembly-2.1.0.xsd), [https://maven.apache.org/xsd/assembly-component-2.1.0.xsd](/xsd/assembly-component-2.1.0.xsd) (for version 3.2 and higher)

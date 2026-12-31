@@ -404,6 +404,17 @@
             <multiplicity>*</multiplicity>
           </association>
         </field>
+        <field>
+          <name>includeEmptyDirectories</name>
+          <version>2.3.0+</version>
+          <type>boolean</type>
+          <defaultValue>true</defaultValue>
+          <description>
+            Whether to add directories that hold no file of this set, either because they are empty or because
+            all of their files are excluded. When false, a directory is only added together with a file in or
+            below it. For backward compatibility, the default value is true. (Since 3.9.0)
+          </description>
+        </field>
       </fields>
     </class>
     <class>

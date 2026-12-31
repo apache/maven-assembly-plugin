@@ -27,10 +27,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -159,5 +162,30 @@ class AddDirectoryTaskTest {
         verify(archiver).setDefaultDirectoryMode(dirMode);
         verify(archiver).setDirectoryMode(defaultDirMode);
         verify(archiver).setDefaultDirectoryMode(oldDefaultDirMode);
+    }
+
+    @Test
+    void addDirectoryShouldIncludeEmptyDirectoriesByDefault() throws Exception {
+        AddDirectoryTask task = new AddDirectoryTask(temporaryFolder);
+        task.setOutputDirectory("dir");
+
+        task.execute(archiver);
+
+        ArgumentCaptor<FileSet> fileSet = ArgumentCaptor.forClass(FileSet.class);
+        verify(archiver).addFileSet(fileSet.capture());
+        assertTrue(fileSet.getValue().isIncludingEmptyDirectories());
+    }
+
+    @Test
+    void addDirectoryShouldPassIncludeEmptyDirectoriesToFileSet() throws Exception {
+        AddDirectoryTask task = new AddDirectoryTask(temporaryFolder);
+        task.setIncludeEmptyDirectories(false);
+        task.setOutputDirectory("dir");
+
+        task.execute(archiver);
+
+        ArgumentCaptor<FileSet> fileSet = ArgumentCaptor.forClass(FileSet.class);
+        verify(archiver).addFileSet(fileSet.capture());
+        assertFalse(fileSet.getValue().isIncludingEmptyDirectories());
     }
 }

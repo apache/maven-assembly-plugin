@@ -148,6 +148,7 @@ public class AddFileSetsTask {
             }
 
             task.setUseDefaultExcludes(fileSet.isUseDefaultExcludes());
+            task.setIncludeEmptyDirectories(fileSet.isIncludeEmptyDirectories());
             task.setExcludes(fileSet.getExcludes());
             task.setIncludes(fileSet.getIncludes());
             task.setOutputDirectory(destDirectory);
