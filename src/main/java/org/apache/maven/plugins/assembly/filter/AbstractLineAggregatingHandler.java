@@ -19,24 +19,37 @@
 package org.apache.maven.plugins.assembly.filter;
 
 import java.io.BufferedReader;
+import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
+import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import org.apache.commons.io.IOUtils;
 import org.apache.maven.plugins.assembly.utils.AssemblyFileUtils;
+import org.codehaus.plexus.archiver.ArchiveEntry;
 import org.codehaus.plexus.archiver.Archiver;
 import org.codehaus.plexus.archiver.ArchiverException;
 import org.codehaus.plexus.archiver.ResourceIterator;
 import org.codehaus.plexus.archiver.UnArchiver;
+import org.codehaus.plexus.archiver.zip.AbstractZipArchiver;
+import org.codehaus.plexus.archiver.zip.PlexusArchiverZipFileResourceCollection;
 import org.codehaus.plexus.components.io.fileselectors.FileInfo;
+import org.codehaus.plexus.components.io.resources.PlexusIoResource;
 
 abstract class AbstractLineAggregatingHandler implements ContainerDescriptorHandler {
 
@@ -65,19 +78,38 @@ abstract class AbstractLineAggregatingHandler implements ContainerDescriptorHand
 
     @Override
     public void finalizeArchiveCreation(final Archiver archiver) {
+        boolean updateZip = archiver instanceof AbstractZipArchiver
+                && !archiver.isForced()
+                && archiver.getDestFile() != null
+                && archiver.getDestFile().isFile();
+        Set<String> directEntries = new HashSet<>();
+
         // this will prompt the isSelected() call, below, for all resources added to the archive.
         // FIXME: This needs to be corrected in the AbstractArchiver, where
         // runArchiveFinalizers() is called before regular resources are added...
         // which is done because the manifest needs to be added first, and the
         // manifest-creation component is a finalizer in the assembly plugin...
         for (final ResourceIterator it = archiver.getResources(); it.hasNext(); ) {
-            it.next();
+            ArchiveEntry entry = it.next();
+            if (updateZip && entry.getType() == ArchiveEntry.FILE) {
+                directEntries.add(entry.getName().replace(File.separatorChar, '/'));
+            }
         }
 
-        addToArchive(archiver);
+        Map<String, File> files = writeAggregates();
+        if (updateZip) {
+            checkForUpdates((AbstractZipArchiver) archiver, files, directEntries);
+        }
+        excludeOverride = true;
+        try {
+            files.forEach((name, file) -> archiver.addFile(file, name));
+        } finally {
+            excludeOverride = false;
+        }
     }
 
-    void addToArchive(final Archiver archiver) {
+    private Map<String, File> writeAggregates() {
+        Map<String, File> files = new LinkedHashMap<>();
         for (final Map.Entry<String, List<String>> entry : catalog.entrySet()) {
             final String name = entry.getKey();
             final String fname = new File(name).getName();
@@ -101,10 +133,67 @@ abstract class AbstractLineAggregatingHandler implements ContainerDescriptorHand
                         e);
             }
 
-            excludeOverride = true;
-            archiver.addFile(f, name);
-            excludeOverride = false;
+            files.put(name, f);
         }
+
+        return files;
+    }
+
+    private void checkForUpdates(
+            final AbstractZipArchiver archiver, final Map<String, File> files, final Set<String> directEntries) {
+        try {
+            // Filtering and removed inputs can change a service descriptor without a newer source file.
+            if (!matchesArchive(archiver, files, directEntries)) {
+                archiver.setForced(true);
+                return;
+            }
+            // Do not let freshly created temporary files defeat the archiver's timestamp check.
+            FileTime timestamp =
+                    Files.getLastModifiedTime(archiver.getDestFile().toPath());
+            for (File file : files.values()) {
+                Files.setLastModifiedTime(file.toPath(), timestamp);
+            }
+        } catch (final IOException e) {
+            // Rebuild if we cannot establish that the aggregated files are unchanged.
+            archiver.setForced(true);
+        }
+    }
+
+    private boolean matchesArchive(
+            final AbstractZipArchiver archiver, final Map<String, File> files, final Set<String> directEntries)
+            throws IOException {
+        PlexusArchiverZipFileResourceCollection previous = new PlexusArchiverZipFileResourceCollection();
+        previous.setFile(archiver.getDestFile());
+        if (archiver.getEncoding() != null) {
+            previous.setEncoding(Charset.forName(archiver.getEncoding()));
+        }
+
+        Map<String, File> remaining = new HashMap<>();
+        files.forEach((name, file) -> remaining.put(name.replace(File.separatorChar, '/'), file));
+        Iterator<PlexusIoResource> entries = previous.getResources();
+        try (Closeable ignored = entries instanceof Closeable ? (Closeable) entries : null) {
+            while (entries.hasNext()) {
+                PlexusIoResource entry = entries.next();
+                if (!entry.isFile() || !fileMatches(entry)) {
+                    continue;
+                }
+                File file = remaining.remove(entry.getName());
+                // A file mapped directly into META-INF/services bypasses the aggregation selector.
+                if (file == null && directEntries.contains(entry.getName())) {
+                    continue;
+                }
+                if (file == null || file.length() != entry.getSize()) {
+                    return false;
+                }
+                try (InputStream current = Files.newInputStream(file.toPath());
+                        InputStream archived = entry.getContents()) {
+                    if (!IOUtils.contentEquals(current, archived)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return remaining.isEmpty();
     }
 
     @Override
