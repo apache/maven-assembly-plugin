@@ -65,7 +65,7 @@ First, let's write an assembly descriptor to create this assembly. For the sake 
         <include>org.test:child1</include>
       </includes>
       <binaries>
-        <outputDirectory>modules/${project.artifactId}</outputDirectory>
+        <outputDirectory>modules/${module.artifactId}</outputDirectory>
         <unpack>false</unpack>
       </binaries>
     </moduleSet>
@@ -207,7 +207,7 @@ When the Maven execution completes, the following directory structure should be 
 Here are the directory contents:
 
 ```
-target/distribution/distribution-1.0-bin
+distribution/target/distribution-1.0-bin
 `-- modules
     `-- child1
         |-- child1-1.0.jar
