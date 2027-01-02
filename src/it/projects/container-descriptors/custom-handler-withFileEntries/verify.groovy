@@ -23,7 +23,8 @@ for (String assemblyId : ["bin", "bin-mixed"]) {
     File b = new File(basedir, "assembly/target/assembly-1-" + assemblyId + "/b/file.txt")
     assert a.exists() : "File: " + a + " should have been generated, but was not."
     List<String> lines = a.readLines('UTF-8')
-    assert lines.count("file A") == 1 && lines.count("file B") == 1 : "File: " + a + " should contain lines file A and file B once each, but contained:\n" + lines
+    assert lines.count("file A 1") == 1 && lines.count("file B") == 1 : "File: " + a + " should contain the filtered file A and unfiltered file B once each, but contained:\n" + lines
+    assert !lines.contains('file A ${project.version}') : "File: " + a + " contains the unfiltered file A."
     assert !b.exists() : "File: " + b + " should not exist, but does."
 }
 return true
