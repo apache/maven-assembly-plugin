@@ -49,6 +49,7 @@ import org.apache.maven.plugins.assembly.model.ModuleBinaries;
 import org.apache.maven.plugins.assembly.model.ModuleSet;
 import org.apache.maven.project.MavenProject;
 import org.codehaus.plexus.util.StringUtils;
+import org.eclipse.aether.DefaultRepositorySystemSession;
 import org.eclipse.aether.RepositorySystem;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.collection.CollectRequest;
@@ -60,6 +61,7 @@ import org.eclipse.aether.graph.DependencyVisitor;
 import org.eclipse.aether.resolution.DependencyRequest;
 import org.eclipse.aether.resolution.DependencyResult;
 import org.eclipse.aether.util.filter.DependencyFilterUtils;
+import org.eclipse.aether.util.graph.traverser.StaticDependencyTraverser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -186,17 +188,12 @@ public class DefaultDependencyResolver implements DependencyResolver {
                 continue;
             }
 
-            Set<Artifact> dependencyArtifacts = null;
-            if (set.isUseTransitiveDependencies()) {
-                try {
-                    // we need resolve project again according to requested scope
-                    dependencyArtifacts = resolveTransitive(systemSession, set.getScope(), project);
-                } catch (org.eclipse.aether.resolution.DependencyResolutionException e) {
-                    throw new DependencyResolutionException(e.getMessage(), e);
-                }
-            } else {
-                // FIXME remove using deprecated method
-                dependencyArtifacts = project.getDependencyArtifacts();
+            final Set<Artifact> dependencyArtifacts;
+            try {
+                dependencyArtifacts =
+                        resolveDependencies(systemSession, set.getScope(), project, set.isUseTransitiveDependencies());
+            } catch (org.eclipse.aether.resolution.DependencyResolutionException e) {
+                throw new DependencyResolutionException(e.getMessage(), e);
             }
 
             requirements.addArtifacts(dependencyArtifacts);
@@ -209,17 +206,17 @@ public class DefaultDependencyResolver implements DependencyResolver {
         }
     }
 
-    private Set<Artifact> resolveTransitive(
-            RepositorySystemSession repositorySession, String scope, MavenProject project)
+    private Set<Artifact> resolveDependencies(
+            RepositorySystemSession repositorySession, String scope, MavenProject project, boolean transitive)
             throws org.eclipse.aether.resolution.DependencyResolutionException {
 
         // scope dependency filter
-        DependencyFilter scoopeDependencyFilter = DependencyFilterUtils.classpathFilter(scope);
+        DependencyFilter scopeDependencyFilter = DependencyFilterUtils.classpathFilter(scope);
 
         // get project dependencies filtered by requested scope
         List<Dependency> dependencies = project.getDependencies().stream()
                 .map(d -> RepositoryUtils.toDependency(d, repositorySession.getArtifactTypeRegistry()))
-                .filter(d -> scoopeDependencyFilter.accept(new DefaultDependencyNode(d), null))
+                .filter(d -> scopeDependencyFilter.accept(new DefaultDependencyNode(d), null))
                 .collect(Collectors.toList());
 
         List<Dependency> managedDependencies = Optional.ofNullable(project.getDependencyManagement())
@@ -235,9 +232,13 @@ public class DefaultDependencyResolver implements DependencyResolver {
         collectRequest.setDependencies(dependencies);
         collectRequest.setRootArtifact(RepositoryUtils.toArtifact(project.getArtifact()));
 
-        DependencyRequest request = new DependencyRequest(collectRequest, scoopeDependencyFilter);
-
-        DependencyResult dependencyResult = repositorySystem.resolveDependencies(repositorySession, request);
+        // Read direct descriptors for relocations, but do not collect their dependencies.
+        RepositorySystemSession session = transitive
+                ? repositorySession
+                : new DefaultRepositorySystemSession(repositorySession)
+                        .setDependencyTraverser(new StaticDependencyTraverser(false));
+        DependencyRequest request = new DependencyRequest(collectRequest, scopeDependencyFilter);
+        DependencyResult dependencyResult = repositorySystem.resolveDependencies(session, request);
 
         // cache for artifact mapping
         Map<org.eclipse.aether.artifact.Artifact, Artifact> aetherToMavenArtifacts = new HashMap<>();
